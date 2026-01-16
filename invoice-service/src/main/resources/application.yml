@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: invoice-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${INVOICE_DB_URL:jdbc:postgresql://localhost:5432/invoice}
+    username: ${INVOICE_DB_USERNAME:billing}
+    password: ${INVOICE_DB_PASSWORD:billing}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+  flyway:
+    enabled: false
+
+metering:
+  client:
+    base-url: ${METERING_BASE_URL:http://localhost:8081}
+    token: ${METERING_INTERNAL_TOKEN:internal-secret}
+
+server:
+  port: ${PORT:8082}
+
+logging:
+  level:
+    root: DEBUG
+    org.springframework: INFO
+    org.apache.catalina.core.AprLifecycleListener: ERROR
+    org.apache.tomcat.util.compat.Jre22Compat: ERROR
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:}
+      enabled: ${OTEL_EXPORTER_OTLP_ENABLED:false}
+  endpoints:
+    web:
+          exposure:
+            include: health,info,prometheus
+  metrics:
+    tags:
+          application: ${spring.application.name}
+
+pricing:
+  default-version: pricing_v1
+  overrides:
+    cust_enterprise: pricing_v2
+
+metrics:
+  invoice:
+    preview: invoice.preview.generated
+
+security:
+  basic:
+    username: ${SECURITY_BASIC_USER:admin}
+    password: ${SECURITY_BASIC_PASSWORD:admin}

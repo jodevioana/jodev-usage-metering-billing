@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: metering-service
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: metering-service
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.jodev.billing.common.model
+        spring.json.value.default.type: com.jodev.billing.common.model.UsageEvent
+  datasource:
+    url: ${METERING_DB_URL:jdbc:postgresql://localhost:5432/metering}
+    username: ${METERING_DB_USERNAME:billing}
+    password: ${METERING_DB_PASSWORD:billing}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+usage:
+  ingestion:
+    topic: usage-events
+    max-lateness-seconds: 3600
+
+metrics:
+  usage:
+    consumed: usage.events.consumed
+    processed: usage.events.processed
+    duplicate: usage.events.duplicate
+    late: usage.events.late
+
+server:
+  port: ${PORT:8081}
+
+logging:
+  level:
+    root: DEBUG
+    org.springframework: INFO
+    org.apache.catalina.core.AprLifecycleListener: ERROR
+    org.apache.tomcat.util.compat.Jre22Compat: ERROR
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:}
+      enabled: ${OTEL_EXPORTER_OTLP_ENABLED:false}
+  endpoints:
+    web:
+          exposure:
+            include: health,info,prometheus
+  metrics:
+    tags:
+          application: ${spring.application.name}
+
+security:
+  internal:
+    token: ${INTERNAL_API_TOKEN:internal-secret}

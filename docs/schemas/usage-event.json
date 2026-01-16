@@ -1,0 +1,10 @@
+{
+  "eventId": "uuid",
+  "customerId": "cust_123",
+  "metric": "api_calls",
+  "quantity": 1,
+  "eventTime": "2026-01-07T10:15:30Z",
+  "receivedAt": "2026-01-07T10:15:32Z",
+  "source": "api-gateway",
+  "schemaVersion": 1
+}

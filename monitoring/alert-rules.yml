@@ -1,0 +1,27 @@
+groups:
+  - name: billing-slo
+    interval: 30s
+    rules:
+      - alert: IngestSuccessRateLow
+        expr: |
+          (
+            sum(rate(usage_events_processed_total[5m]))
+            /
+            sum(rate(usage_events_consumed_total[5m]))
+          ) < 0.99
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ingestion success rate below 99%"
+          description: "processed/consumed fell below 99% over the last 5 minutes."
+
+      - alert: InvoicePreviewLatencyHigh
+        expr: |
+          histogram_quantile(0.95, rate(http_server_requests_seconds_bucket{uri="/invoice-preview",status="200"}[5m])) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Invoice preview p95 latency > 1s"
+          description: "Request latency for /invoice-preview exceeded 1s p95 over the last 5 minutes."

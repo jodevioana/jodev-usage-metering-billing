@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: reprocessing-worker
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+        enable.idempotence: true
+
+server:
+  port: ${PORT:8083}
+
+reprocess:
+  target-topic: ${TARGET_TOPIC:usage-events}
+  source-topic: ${SOURCE_TOPIC:usage-events}
+  enable-publishing: true
+  replay-max-empty-polls: 5
+
+metrics:
+  usage:
+    republished: reprocess.events.republished
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+spring:
+  kafka:
+    consumer:
+      group-id: reprocess-worker
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.value.default.type: com.jodev.billing.common.model.UsageEvent
+        spring.json.trusted.packages: "*"
+      auto-offset-reset: earliest

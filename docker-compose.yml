@@ -1,0 +1,150 @@
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      CLUSTER_ID: 7jN2A1X9QSqfZp4cZzW5Hg
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing -d metering -d ingestion"]
+      interval: 5s
+      retries: 5
+      timeout: 5s
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - kafka
+      - usage-ingestion-service
+      - metering-service
+      - invoice-service
+
+  grafana:
+    image: grafana/grafana:10.4.3
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+
+  usage-ingestion-service:
+    build:
+      context: .
+      dockerfile: usage-ingestion-service/Dockerfile
+    depends_on:
+      - postgres
+      - kafka
+      - otel-collector
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PORT: 8080
+      INGESTION_DB_URL: jdbc:postgresql://postgres:5432/ingestion
+      INGESTION_DB_USERNAME: postgres
+      INGESTION_DB_PASSWORD: postgres
+      SECURITY_BASIC_USER: admin
+      SECURITY_BASIC_PASSWORD: admin
+      OTEL_EXPORTER_OTLP_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8080:8080"
+
+  metering-service:
+    build:
+      context: .
+      dockerfile: metering-service/Dockerfile
+    depends_on:
+      - kafka
+      - postgres
+      - otel-collector
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PORT: 8081
+      METERING_DB_URL: jdbc:postgresql://postgres:5432/metering
+      METERING_DB_USERNAME: billing
+      METERING_DB_PASSWORD: billing
+      INTERNAL_API_TOKEN: internal-secret
+      OTEL_EXPORTER_OTLP_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8081:8081"
+
+  invoice-service:
+    build:
+      context: .
+      dockerfile: invoice-service/Dockerfile
+    depends_on:
+      - metering-service
+      - postgres
+      - otel-collector
+    environment:
+      METERING_BASE_URL: http://metering-service:8081
+      METERING_INTERNAL_TOKEN: internal-secret
+      INVOICE_DB_URL: jdbc:postgresql://postgres:5432/invoice
+      INVOICE_DB_USERNAME: billing
+      INVOICE_DB_PASSWORD: billing
+      PORT: 8082
+      SECURITY_BASIC_USER: admin
+      SECURITY_BASIC_PASSWORD: admin
+      OTEL_EXPORTER_OTLP_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8082:8082"
+
+  reprocessing-worker:
+    build:
+      context: .
+      dockerfile: reprocessing-worker/Dockerfile
+    depends_on:
+      - kafka
+      - otel-collector
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TARGET_TOPIC: usage-events
+      PORT: 8083
+      OTEL_EXPORTER_OTLP_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+    ports:
+      - "8083:8083"
+
+  otel-collector:
+    image: otel/opentelemetry-collector:0.88.0
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./monitoring/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - "4317:4317"
+      - "4318:4318"

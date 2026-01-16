@@ -1,0 +1,105 @@
+{
+  "title": "Billing Overview",
+  "uid": "billing-overview",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Published Usage Events",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "usage_events_published_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Consumed Usage Events",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "targets": [
+        {
+          "expr": "usage_events_consumed_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Processed Usage Events",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "usage_events_processed_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Duplicate Events",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "targets": [
+        {
+          "expr": "usage_events_duplicate_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Late Events",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 4},
+      "targets": [
+        {
+          "expr": "usage_events_late_total",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Event Flow",
+      "gridPos": {"h": 8, "w": 12, "x": 6, "y": 4},
+      "targets": [
+        {"expr": "rate(usage_events_published_total[1m])", "refId": "A", "legendFormat": "published"},
+        {"expr": "rate(usage_events_consumed_total[1m])", "refId": "B", "legendFormat": "consumed"},
+        {"expr": "rate(usage_events_processed_total[1m])", "refId": "C", "legendFormat": "processed"},
+        {"expr": "rate(usage_events_duplicate_total[1m])", "refId": "D", "legendFormat": "duplicate"},
+        {"expr": "rate(usage_events_late_total[1m])", "refId": "E", "legendFormat": "late"}
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ingestion Success Rate",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 12},
+      "targets": [
+        {
+          "expr": "sum(rate(usage_events_processed_total[5m])) / sum(rate(usage_events_consumed_total[5m]))",
+          "refId": "A",
+          "legendFormat": "processed/consumed"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Invoice Previews",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 4},
+      "targets": [
+        {
+          "expr": "invoice_preview_generated_total",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
